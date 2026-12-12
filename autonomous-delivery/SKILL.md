@@ -7,11 +7,11 @@ Own the delivery as lead. Dispatch each stage to a child agent and decide whethe
 
 ## Build
 
-Run `autonomous-implement` as its lead, under flow `autonomous-delivery`: its dispatch rules, frame, model, implement and gate, with its stage logging. Skip its hand-back; the gated candidate commit on the delivery branch is the input to the reviews below. Its dispatch rules apply to every child this skill dispatches.
+Run `autonomous-implement` as its lead, under flow `autonomous-delivery`: its dispatch rules, which govern every child this skill dispatches, then frame, model, implement and gate with its stage logging. Skip its hand-back; the gated candidate commit on the delivery branch is the input to the reviews below.
 
 ## Review and validate
 
-Log each review stage, triage, repair and merge wait in the ledger like the build stages, with `python3 ~/.agents/skills/scripts/ledger.py stage begin` and `stage end`: stage names `review`, `adversarial-review`, `code-quality`, `mutate`, `manual-validation`, `triage`, `repair`, `merge-wait`, the repair round as `--round`, and on each reviewer's end `--raised` with the findings it returned and `--accepted` with those the lead sent to repair.
+Log each review stage, triage, repair and merge wait in the ledger like the build stages, with `python3 ~/.agents/skills/scripts/ledger.py stage begin` and `stage end`: stage names `review`, `adversarial-review`, `code-quality`, `mutate`, `manual-validation`, `triage`, `repair`, `merge-wait`, the repair round as `--round`, and on each reviewer's end `--raised` with the number of findings it returned. End a reviewer's stage as soon as its findings are in hand, before triage; the findings the lead then sends to repair are logged with `add` under that reviewer's stage name, which is how the ledger derives its accepted count.
 
 **Size the review.** Choose the tier from the diff:
 
@@ -28,7 +28,7 @@ The manual-validation child exercises the changed behavior through its normal en
 
 ## Learn from repair cycles
 
-Every finding that starts a repair cycle, and every gate failure, goes in the delivery ledger. Log each one with `python3 ~/.agents/skills/scripts/ledger.py add`. Give it the repository, task slug, round, source (the reviewer, `gate`, or `ci`), severity, a kebab-case cause tag naming the root cause (for example `untested-guard`, `spec-gap-empty-state`, `lint-not-run`), a one-line summary, and the prevention that would have stopped it earlier. Use one of `none`, `lint`, `ci`, `repo-instructions`, or `skill:<name>`. Reuse an existing tag when the cause matches; `ledger.py tags` lists them.
+Every finding that starts a repair cycle, and every gate failure, goes in the delivery ledger with `ledger.py add`, as `autonomous-implement`'s **Log every stage** section describes: the source is the reviewer's stage name, `gate` or `ci`, under the repair round it was found in.
 
 Before returning, write this run's lessons file, `lessons/runs/<date>-<repo>-<task>.md` in the skills checkout (next to this skill's folder), in the format `lessons/SKILL.md` gives. It has one section per cause this run logged: what went wrong, the root cause, and what would have caught it earlier, with the lint rule, check or skill line that would stop it. Write it once. Never edit another run's file or `lessons/SUMMARY.md`; the `lessons` skill folds runs into the summary. Run `ledger.py report` and, in the return, name the causes this run logged and any the report flags as recurring. The run file is the only file outside the task you may write: propose skill or tooling changes there, and make none of them.
 
@@ -38,10 +38,10 @@ For an existing PR, start from its current head and recover the acceptance crite
 
 Delivery ends at a merged PR, not at a reviewed branch. Once review and validation cover the candidate commit:
 
-1. Run `deliver` on the reviewed head, under flow `autonomous-delivery`, naming the existing PR when there is one. It pushes, describes, adds evidence, opens or updates the PR and links it in T3; record the reviewed commit and validation evidence in the description. When the request asks to see evidence before merging, stop here and wait for the user's approval.
+1. Run `deliver` on the reviewed head, under flow `autonomous-delivery`, with the task's `.work/` artifacts as its input and naming the existing PR when there is one; have the description record the reviewed commit and validation evidence. When the request asks to see evidence before merging, stop here and wait for the user's approval.
 2. Enable auto-merge pinned to the reviewed head: `gh pr merge <pr> --auto --squash --match-head-commit <sha>`. Squash by default. Use `--rebase` instead when every commit on the branch is clean and meaningful on its own, and the repository allows it. Use the repository's prescribed method when it has one. If the repository does not allow auto-merge, merge directly with the same expected head once the required checks pass. If the request or repository limits delivery to a draft or an unmerged PR, stop after step 1 and say so.
 3. Watch the PR until it merges, following the host's watch instructions, as the `merge-wait` stage.
 
-On wake, read the current head, checks, and review state. If the head moved, inspect the new commits, confirm the scope still applies, and base any repair on the new head. Delegate diagnosis of failures or review feedback as needed, fix and revalidate the affected behavior, push the repair, and re-enable auto-merge pinned to the new head. Log the CI failure or review comment in the ledger like any other repair cycle. If the push is rejected because the head moved again, inspect the new head before retrying.
+On wake, read the current head, checks, and review state. If the head moved, inspect the new commits, confirm the scope still applies, and base any repair on the new head. Delegate diagnosis of failures or review feedback as needed, fix and revalidate the affected behavior, push the repair, and re-enable auto-merge pinned to the new head; in T3, link the PR again on the call after each pushed repair. Log the CI failure or review comment in the ledger like any other repair cycle, and give the `repair` and `merge-wait` stages after a wake, and their findings, the next repair round. If the push is rejected because the head moved again, inspect the new head before retrying.
 
 Merge only with the workflow's review and validation covering the current head and repository-required checks and reviews satisfied. Verify the merge and any post-merge checks required by the repository or request. Return the PR, its merge state, evidence, material assumptions, ledger proposals, and any blocked validation or follow-up.

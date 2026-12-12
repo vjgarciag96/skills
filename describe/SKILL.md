@@ -42,4 +42,4 @@ A visible change also gets an `## Evidence` section from the `evidence` skill. K
 
 - Reread against the final diff, not the first commit. After review rounds the description often describes code that no longer exists.
 - Check that someone reading only the title knows what changed, and someone reading the body knows why.
-- Commit, open or edit the PR without waiting for approval.
+- Hand the title and body to whoever commits, opens or edits the PR, without waiting for approval.

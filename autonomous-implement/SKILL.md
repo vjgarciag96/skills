@@ -16,11 +16,19 @@ Keep accepted artifacts under `.work/<task-slug>/` outside commits. For a child 
 The ledger at `~/.agents/delivery-ledger.jsonl` measures what each stage costs and finds, across every flow. The lead wraps every stage, including the gate, in a begin and an end:
 
 ```sh
-python3 ~/.agents/skills/scripts/ledger.py stage begin --repo <owner/repo> --task <task-slug> --flow autonomous-implement --stage <stage>
-python3 ~/.agents/skills/scripts/ledger.py stage end   --repo <owner/repo> --task <task-slug> --stage <stage> --outcome <pass|fail|findings|blocked> [--raised N --accepted N] [--round N]
+python3 ~/.agents/skills/scripts/ledger.py stage begin --repo <owner/repo> --task <task-slug> --flow autonomous-implement --stage <stage> [--round N]
+python3 ~/.agents/skills/scripts/ledger.py stage end   --repo <owner/repo> --task <task-slug> --stage <stage> --outcome <pass|fail|findings|blocked> [--raised N] [--round N]
 ```
 
-Stage names here are `frame`, `model`, `implement` and `gate`. Begin right before dispatching or starting the stage and end as soon as its result is in hand; a stage that fails and is repeated gets a new attempt with `--round` incremented. Use the flow you were invoked as: `guided-implement` when `guided-implement` is running this skill, `autonomous-delivery` or `guided-delivery` when a delivery skill is. A begin with no end shows up as unmeasured, so end a stage even when it blocks.
+Stage names here are `frame`, `model`, `implement` and `gate`. Begin right before dispatching or starting the stage and end as soon as its result is in hand. A round is attempted once: a stage that fails and is repeated gets `--round` incremented on both its begin and its end. Use the flow you were invoked as: `guided-implement` when `guided-implement` is running this skill, `autonomous-delivery` or `guided-delivery` when a delivery skill is. A begin with no end shows up as unmeasured, so end a stage even when it blocks.
+
+Every finding that starts a repair cycle, and every gate failure, is logged too:
+
+```sh
+python3 ~/.agents/skills/scripts/ledger.py add --repo <owner/repo> --task <task-slug> --round N --source <stage> --severity <blocker|should-fix> --cause <tag> --summary "<one line>" --prevention <none|lint|ci|repo-instructions|skill:<name>>
+```
+
+`--source` is the name of the stage that raised the finding (`gate` here, a reviewer's stage name in the delivery flows) or `ci` for a failure CI reported. The ledger derives each stage's accepted findings from these lines, so log a finding under the same round as the stage that raised it. The cause is a kebab-case tag naming the root cause (for example `untested-guard`, `spec-gap-empty-state`, `lint-not-run`); reuse an existing tag when the cause matches, `ledger.py tags` lists them. The prevention is what would have stopped it earlier.
 
 ## Frame, model, and implement
 
@@ -32,7 +40,7 @@ These role assignments apply within this workflow. An independent invocation of 
 
 ## Gate
 
-Once the implementation is integrated, the lead runs the repository's deterministic checks itself on the candidate commit: what CI runs for formatting, lint, typecheck, build, and tests. A failure goes straight back to the implementation child with the output, and is logged with `python3 ~/.agents/skills/scripts/ledger.py add` (source `gate`, with the round, a severity, a kebab-case cause tag, a one-line summary and the prevention that would have stopped it earlier; `ledger.py tags` lists the tags in use). No reviewer, and no PR, sees a revision that CI would reject.
+Once the implementation is integrated, the lead runs the repository's deterministic checks itself on the candidate commit: what CI runs for formatting, lint, typecheck, build, and tests. A failure goes straight back to the implementation child with the output, and is logged as a finding with source `gate`, as **Log every stage** says. After two gate failures on the same cause, stop and hand back with the failure output instead of sending a third repair. No reviewer, and no PR, sees a revision that CI would reject.
 
 ## Hand back
 
