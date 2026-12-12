@@ -1,6 +1,6 @@
 # Delivery lessons
 
-What keeps sending autonomous deliveries back for repair, across projects, grouped by the kind of mistake, with the skill or tooling change that should stop each one earlier. Rebuilt by the `lessons` skill from the run files in `runs/` and the ledger (`autonomous-delivery/scripts/ledger.py report`); deliveries never edit it.
+What keeps sending autonomous deliveries back for repair, across projects, grouped by the kind of mistake, with the skill or tooling change that should stop each one earlier. Rebuilt by the `lessons` skill from the run files in `runs/` and the ledger (`scripts/ledger.py report`); deliveries never edit it.
 
 Last fold: 2026-11-26, covering the ledger from 2026-11-22 (203 findings across four projects). This first fold was carried over from the old `LESSONS.md`, so there is no trend yet.
 
