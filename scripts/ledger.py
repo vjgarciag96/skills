@@ -2,8 +2,10 @@
 """Record what sends deliveries back for repair and how long each stage takes, and report on both.
 
 The ledger is JSON Lines at $DELIVERY_LEDGER, default ~/.agents/delivery-ledger.jsonl.
-A line with no "kind" is a repair finding (`add`). A stage attempt is two lines,
-"stage-begin" and "stage-end", for one repo, task, stage and round.
+A line with no "kind" is a repair finding (`add`); its source is the name of the stage
+that raised it, or "ci". A stage attempt is two lines, "stage-begin" and "stage-end",
+for one repo, task, stage and round; the begin carries the flow. Findings join attempts
+on repo, task, round and source, which is how "accepted" is derived.
 """
 
 import argparse
@@ -28,15 +30,25 @@ STAGES = (
     "review", "adversarial-review", "code-quality", "mutate", "manual-validation",
     "triage", "repair", "deliver", "merge-wait",
 )
+SOURCES = STAGES + ("ci",)
 FLOWS = ("autonomous-implement", "guided-implement", "autonomous-delivery", "guided-delivery", "deliver")
 OUTCOMES = ("pass", "fail", "findings", "blocked")
+KINDS = ("stage-begin", "stage-end")
 
 
 def read():
     if not LEDGER.exists():
         return []
+    entries = []
     with LEDGER.open() as f:
-        return [json.loads(line) for line in f if line.strip()]
+        for number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+            entry = json.loads(line)
+            if "kind" in entry and entry["kind"] not in KINDS:
+                sys.exit(f"{LEDGER} line {number}: unknown kind {entry['kind']!r}, expected one of {', '.join(KINDS)}")
+            entries.append(entry)
+    return entries
 
 
 def append(entry):
@@ -49,6 +61,19 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def repo_key(repo):
+    """The last path segment, so `owner/repo` and `repo` name the same repository."""
+    return repo.rstrip("/").rsplit("/", 1)[-1]
+
+
+def run_key(e):
+    return (repo_key(e["repo"]), e["task"])
+
+
+def attempt_key(e):
+    return run_key(e) + (e["stage"], e["round"])
+
+
 def findings(entries):
     return [e for e in entries if "kind" not in e]
 
@@ -59,16 +84,16 @@ def attempts(entries):
     An attempt is a dict with the begin's fields plus "end" (the end line or None).
     A stage-end with no open begin is ignored here; `stage end` refuses to write one.
     """
-    done = []
+    in_order = []
     open_by_key = {}
     for e in entries:
-        key = (e.get("repo"), e.get("task"), e.get("stage"), e.get("round"))
         if e.get("kind") == "stage-begin":
-            open_by_key[key] = dict(e, end=None)
-            done.append(open_by_key[key])
-        elif e.get("kind") == "stage-end" and key in open_by_key:
-            open_by_key.pop(key)["end"] = e
-    return done
+            attempt = dict(e, end=None)
+            open_by_key[attempt_key(e)] = attempt
+            in_order.append(attempt)
+        elif e.get("kind") == "stage-end" and attempt_key(e) in open_by_key:
+            open_by_key.pop(attempt_key(e))["end"] = e
+    return in_order
 
 
 def minutes(attempt):
@@ -77,15 +102,31 @@ def minutes(attempt):
     return (end - begin).total_seconds() / 60
 
 
+def is_blocked(attempt):
+    return attempt["end"] is not None and attempt["end"]["outcome"] == "blocked"
+
+
 def joined_findings(attempt, all_findings, severity=None):
     return [
         f for f in all_findings
-        if (f["repo"], f["task"], f["round"], f["source"]) == (attempt["repo"], attempt["task"], attempt["round"], attempt["stage"])
+        if attempt_key(dict(f, stage=f["source"])) == attempt_key(attempt)
         and (severity is None or f["severity"] == severity)
     ]
 
 
+def check_identity(args):
+    if not args.repo.strip():
+        sys.exit("--repo must not be empty")
+    if not args.task.strip():
+        sys.exit("--task must not be empty")
+    if args.round < 1:
+        sys.exit(f"--round must be 1 or more, got {args.round}")
+
+
 def add(args):
+    check_identity(args)
+    if args.source not in SOURCES:
+        sys.exit(f"source must be a stage name or ci ({', '.join(SOURCES)}), got {args.source!r}")
     if not TAG.match(args.cause):
         sys.exit(f"cause must be a kebab-case tag, got {args.cause!r}")
     if not PREVENTION.match(args.prevention):
@@ -104,16 +145,24 @@ def add(args):
     print(f"logged {args.cause} to {LEDGER}")
 
 
+def attempts_of(args):
+    return [a for a in attempts(read()) if attempt_key(a) == attempt_key(vars(args))]
+
+
 def open_attempt(args):
-    for a in attempts(read()):
-        if a["end"] is None and (a["repo"], a["task"], a["stage"], a["round"]) == (args.repo, args.task, args.stage, args.round):
+    for a in attempts_of(args):
+        if a["end"] is None:
             return a
     return None
 
 
 def stage_begin(args):
-    if open_attempt(args) is not None:
+    check_identity(args)
+    earlier = attempts_of(args)
+    if any(a["end"] is None for a in earlier):
         sys.exit(f"{args.stage} round {args.round} already begun for {args.repo} {args.task} and not ended")
+    if earlier:
+        sys.exit(f"{args.stage} round {args.round} already ended for {args.repo} {args.task}; increment --round for a new attempt")
     append({
         "kind": "stage-begin",
         "at": now(),
@@ -127,8 +176,10 @@ def stage_begin(args):
 
 
 def stage_end(args):
-    begun = open_attempt(args)
-    if begun is None:
+    check_identity(args)
+    if args.raised < 0:
+        sys.exit(f"--raised must be 0 or more, got {args.raised}")
+    if open_attempt(args) is None:
         sys.exit(f"{args.stage} round {args.round} has no open begin for {args.repo} {args.task}")
     append({
         "kind": "stage-end",
@@ -136,11 +187,9 @@ def stage_end(args):
         "repo": args.repo,
         "task": args.task,
         "round": args.round,
-        "flow": begun["flow"],
         "stage": args.stage,
         "outcome": args.outcome,
         "raised": args.raised,
-        "accepted": args.accepted,
     })
     print(f"ended {args.stage} round {args.round} {args.outcome} in {LEDGER}")
 
@@ -154,7 +203,7 @@ def table(header, rows):
 
 def stages(args):
     entries = read()
-    run = [a for a in attempts(entries) if (a["repo"], a["task"]) == (args.repo, args.task)]
+    run = [a for a in attempts(entries) if run_key(a) == run_key(vars(args))]
     if not run:
         print(f"no stages logged for {args.repo} {args.task}")
         return
@@ -162,12 +211,12 @@ def stages(args):
     rows = []
     for a in run:
         if a["end"] is None:
-            rows.append([a["stage"], a["round"], a["flow"], "unmeasured", "-", "-", "-", len(joined_findings(a, fs))])
+            rows.append([a["stage"], a["round"], a["flow"], "unmeasured", "-", "-", len(joined_findings(a, fs))])
         else:
             e = a["end"]
-            rows.append([a["stage"], a["round"], a["flow"], f"{minutes(a):.1f}", e["outcome"], e["raised"], e["accepted"], len(joined_findings(a, fs))])
+            rows.append([a["stage"], a["round"], a["flow"], f"{minutes(a):.1f}", e["outcome"], e["raised"], len(joined_findings(a, fs))])
     print(f"Stages for {args.repo} {args.task}:")
-    table(["stage", "round", "flow", "minutes", "outcome", "raised", "accepted", "repaired"], rows)
+    table(["stage", "round", "flow", "minutes", "outcome", "raised", "accepted"], rows)
 
 
 def tags(_):
@@ -181,8 +230,7 @@ def report_findings(entries):
         by_cause[e["cause"]].append(e)
     rounds = defaultdict(int)
     for e in entries:
-        key = (e["repo"], e["task"])
-        rounds[key] = max(rounds[key], e["round"])
+        rounds[run_key(e)] = max(rounds[run_key(e)], e["round"])
 
     print(f"{len(entries)} repair findings across {len(rounds)} tasks\n")
     print("By source:")
@@ -190,7 +238,7 @@ def report_findings(entries):
         print(f"{n:4}  {source}")
     print("\nBy cause:")
     for cause, es in sorted(by_cause.items(), key=lambda kv: -len(kv[1])):
-        tasks = {(e["repo"], e["task"]) for e in es}
+        tasks = {run_key(e) for e in es}
         preventions = sorted({e["prevention"] for e in es})
         print(f"{len(es):4}  {cause}  ({len(tasks)} tasks; prevention: {', '.join(preventions)})")
     print("\nMost repair rounds:")
@@ -199,7 +247,7 @@ def report_findings(entries):
 
     recurring = [
         (cause, es) for cause, es in by_cause.items()
-        if len(es) >= RECURRING_COUNT and len({(e["repo"], e["task"]) for e in es}) >= RECURRING_TASKS
+        if len(es) >= RECURRING_COUNT and len({run_key(e) for e in es}) >= RECURRING_TASKS
     ]
     print("\nRecurring causes, each needs a prevention proposal:")
     if not recurring:
@@ -213,36 +261,40 @@ def report_stages(all_attempts, all_findings):
     for a in all_attempts:
         by_flow_stage[(a["flow"], a["stage"])].append(a)
 
-    print("\nBy flow and stage (runs are tasks with a measured attempt; per-run figures are over those):")
+    print("\nBy flow and stage (a run is a task with a measured attempt; minutes are summed per run; blocked attempts are not runs):")
     rows = []
     for flow in FLOWS:
         for stage in STAGES:
             group = by_flow_stage.get((flow, stage))
             if not group:
                 continue
-            measured = [a for a in group if a["end"] is not None]
-            runs = {(a["repo"], a["task"]) for a in measured}
-            unmeasured = len(group) - len(measured)
-            if not runs:
-                rows.append([flow, stage, 0, "-", "-", "-", "-", unmeasured])
+            ended = [a for a in group if a["end"] is not None]
+            measured = [a for a in ended if not is_blocked(a)]
+            blocked = len(ended) - len(measured)
+            unmeasured = len(group) - len(ended)
+            minutes_per_run = defaultdict(float)
+            for a in measured:
+                minutes_per_run[run_key(a)] += minutes(a)
+            if not minutes_per_run:
+                rows.append([flow, stage, 0, "-", "-", "-", "-", blocked, unmeasured])
                 continue
-            n = len(runs)
+            n = len(minutes_per_run)
             raised = sum(a["end"]["raised"] for a in measured)
-            accepted = sum(a["end"]["accepted"] for a in measured)
+            accepted = sum(len(joined_findings(a, all_findings)) for a in measured)
             blockers = sum(len(joined_findings(a, all_findings, "blocker")) for a in measured)
             rows.append([
                 flow, stage, n,
-                f"{median(minutes(a) for a in measured):.1f}",
+                f"{median(minutes_per_run.values()):.1f}",
                 f"{raised / n:.1f}", f"{accepted / n:.1f}", f"{blockers / n:.1f}",
-                unmeasured,
+                blocked, unmeasured,
             ])
-    table(["flow", "stage", "runs", "median min", "raised/run", "accepted/run", "blockers/run", "unmeasured"], rows)
+    table(["flow", "stage", "runs", "median min", "raised/run", "accepted/run", "blockers/run", "blocked", "unmeasured"], rows)
 
 
 def report(args):
     entries = read()
     if args.repo:
-        entries = [e for e in entries if e["repo"] == args.repo]
+        entries = [e for e in entries if repo_key(e["repo"]) == repo_key(args.repo)]
     if not entries:
         print("ledger is empty")
         return
@@ -264,7 +316,7 @@ def main():
     p.add_argument("--repo", required=True)
     p.add_argument("--task", required=True)
     p.add_argument("--round", required=True, type=int)
-    p.add_argument("--source", required=True, help="reviewer, gate, or ci")
+    p.add_argument("--source", required=True, help="the stage that raised it (one of the stage names), or ci")
     p.add_argument("--severity", required=True, choices=SEVERITIES)
     p.add_argument("--cause", required=True, help="kebab-case root cause tag")
     p.add_argument("--summary", required=True)
@@ -273,7 +325,7 @@ def main():
 
     p = sub.add_parser("stage", help="mark the begin or end of a stage attempt")
     stage_sub = p.add_subparsers(required=True)
-    b = stage_sub.add_parser("begin", help="open a stage attempt")
+    b = stage_sub.add_parser("begin", help="open a stage attempt; a repeated stage takes the next --round")
     b.add_argument("--repo", required=True)
     b.add_argument("--task", required=True)
     b.add_argument("--flow", required=True, choices=FLOWS)
@@ -286,8 +338,7 @@ def main():
     e.add_argument("--stage", required=True, choices=STAGES)
     e.add_argument("--round", type=int, default=1)
     e.add_argument("--outcome", required=True, choices=OUTCOMES)
-    e.add_argument("--raised", type=int, default=0, help="findings the stage raised")
-    e.add_argument("--accepted", type=int, default=0, help="findings the lead accepted for repair")
+    e.add_argument("--raised", type=int, default=0, help="findings the stage raised; accepted ones are derived from `add` lines")
     e.set_defaults(run=stage_end)
 
     p = sub.add_parser("stages", help="print one run's stage table")
