@@ -1,13 +1,13 @@
 ---
 name: evidence
-description: Show a change's effect as before-and-after evidence of each area it touches, embedded in the PR description. Use once review and code-quality have passed on a change people can see or get back: pages, copy, bot or API replies, HTTP behaviour, accessibility, telemetry events, logs.
+description: Show a change's effect as before-and-after evidence of each area it touches, embedded in the PR description. Use on the head a PR is opened or updated at, by `deliver` or by hand, for a change people can see or get back: pages, copy, bot or API replies, HTTP behaviour, accessibility, telemetry events, logs.
 ---
 
 Evidence lets a reviewer judge a change without running it. It shows only what the change touches, before and after, and says plainly what was not checked.
 
 ## When
 
-Gather it once review, code-quality and every other check have passed, on the final reviewed head. If the head moves afterwards, redo the items the new commits touch.
+Gather it on the head being opened as, or pushed to, the PR; `deliver` runs it there. If reviews run on the branch, gather it after them, so the evidence shows the code they passed. If the head moves afterwards, redo the items the new commits touch.
 
 It applies when the change alters something a person sees or gets back, or that someone reads to understand the system: a page's layout or copy, a bot's or API's replies, status codes and redirects, what a screen reader announces, a telemetry event's name or payload, a log line, a metric. A refactor, a test-only change or an internal change gets no evidence. Its description says "No visible change; covered by tests." instead.
 

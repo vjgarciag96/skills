@@ -9,7 +9,7 @@ Delivery lessons live in this folder, next to this file:
 - `runs/folded/<year>/`: run files already folded into the summary.
 - `SUMMARY.md`: the readable layer, grouped by problem area. Only this skill rewrites it.
 
-Every finding is also in the ledger as data (`autonomous-delivery/scripts/ledger.py`). Counts come from `ledger.py report`, not from counting run files.
+Every finding is also in the ledger as data (`scripts/ledger.py` at the root of the skills checkout). Counts come from `ledger.py report`, not from counting run files.
 
 ## Run files
 
