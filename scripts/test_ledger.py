@@ -116,11 +116,19 @@ class Add(LedgerTest):
         self.assertEqual(result.returncode, 1, "round 0 must be refused")
         self.assertIn("--round", result.stderr)
 
-    def test_rejects_an_empty_repo(self):
-        result = self.run_ledger("add", *run(repo=""), *ADD_FIELDS)
+    def test_rejects_a_blank_repo(self):
+        result = self.run_ledger("add", *run(repo=" "), *ADD_FIELDS)
 
-        self.assertEqual(result.returncode, 1, "an empty repo must be refused")
+        self.assertEqual(result.returncode, 1, "a blank repo must be refused")
         self.assertIn("--repo", result.stderr)
+
+    def test_does_not_append_past_an_unknown_kind(self):
+        self.write_lines({"kind": "stage-pause", "at": T0, "repo": "o/r", "task": "t", "round": 1, "stage": "gate"})
+
+        result = self.run_ledger("add", *run(), *ADD_FIELDS)
+
+        self.assertEqual(result.returncode, 1, "an unknown kind must stop the command")
+        self.assertEqual(len(self.lines()), 1, "nothing may be appended past a bad line")
 
     def test_rejects_an_empty_task(self):
         result = self.run_ledger("add", *run(task=" "), *ADD_FIELDS)
@@ -490,7 +498,8 @@ class Report(LedgerTest):
     def test_counts_blocked_attempts_apart_and_not_as_runs(self):
         self.write_lines(
             begin("mutate", task="a"), end("mutate", "2026-01-01T10:02:00+00:00", "pass", task="a"),
-            begin("mutate", task="b"), end("mutate", "2026-01-01T10:50:00+00:00", "blocked", task="b"),
+            begin("mutate", task="b"), end("mutate", "2026-01-01T10:50:00+00:00", "blocked", raised=7, task="b"),
+            finding("mutate", task="b"),
         )
 
         result = self.run_ledger("report")

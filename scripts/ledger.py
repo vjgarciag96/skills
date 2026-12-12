@@ -124,6 +124,7 @@ def check_identity(args):
 
 
 def add(args):
+    read()
     check_identity(args)
     if args.source not in SOURCES:
         sys.exit(f"source must be a stage name or ci ({', '.join(SOURCES)}), got {args.source!r}")
