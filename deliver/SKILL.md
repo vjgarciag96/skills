@@ -14,7 +14,7 @@ Work from `.work/<task-slug>/` when it is there: `agreement.md` supplies the sce
 ## Steps
 
 1. **Push.** Push the branch to the remote, setting upstream. If the push is rejected because the remote head moved, inspect the new commits before retrying; never force-push over commits you did not write.
-2. **Describe.** Write the title and description with the `describe` skill against the final diff of the branch. Record the head sha the PR is opened at.
+2. **Describe.** Write the title and description with the `describe` skill against the final diff of the branch. Record the head sha the PR is opened at. When `agreement.md` has a `## Decisions made for you` section, append it after the description body under the same heading, so the reviewer can reverse any of them; it is the one piece of `.work/` the description carries.
 3. **Evidence.** Run the `evidence` skill on that head and add its `## Evidence` section after the description body, or its "No visible change" line.
 4. **Open or update.** `gh pr create` with the title and body, against the repository's default branch unless the request names a base, or `gh pr edit` on the named or existing PR. Use the repository's PR template when it has one. In T3, link the PR on the next call.
 5. **Return** the PR URL and the head sha it describes, and anything evidence could not check.
