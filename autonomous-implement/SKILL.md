@@ -10,13 +10,13 @@ Own the run as lead. Dispatch each stage to a child agent and decide whether its
 The run asks the user nothing, from its start to its hand-back. No question tool, no question in a message, no turn ended waiting for an answer, from the lead or from any child it dispatches; children bring their questions to the lead, never to the user. Every decision the run meets is the lead's to make:
 
 - **Decide.** Take the option that is easiest to reverse and closest to what the repository already does, and keep going. Record each decision a user might have wanted a say in, with its reason, under a `## Decisions made for you` section of `agreement.md`, so the user can reverse it after the fact.
-- **Stop with a report.** When the run cannot go on at all, because a permission or credential is missing, a required validation cannot run, or the gate keeps failing, finish what can be finished, end the stage as `blocked`, and hand back with where it stopped and why. A report states what is needed; it does not ask.
+- **Stop with a report.** When the run cannot go on at all, because a permission or credential is missing, a required validation cannot run, the gate keeps failing, or a blocker finding is still open after the repair rounds, finish what can be finished, end the stage as `blocked`, and hand back with where it stopped and why. A report states what is needed; it does not ask.
 
-The only limits that stop the run before its end are the ones the user put in the request or the repository instructions. When a guided skill runs this one, its rule for bringing agreement or sketch decisions back to the user takes precedence.
+Besides a stop with a report, the run ends early only at a limit the user put in the request or the repository instructions; at that limit it hands back, it does not wait for an answer.
 
 ## Dispatch
 
-Give each child its role, relevant skill, repository and checkout, base and candidate commit where applicable, input artifacts, scope, and expected output. Resolve skill paths from the installed skills or from this skill's siblings in the shared checkout. Ask for artifact locations, decisions or findings, and validation evidence in the return. Children return to the lead at each question or approval checkpoint and at stage completion. The lead owns onward dispatch. Use the host's supported subagent and wait mechanisms. If the host cannot resume a child, dispatch a fresh one with the latest draft, decisions, and the lead's answer or approval. If delegation is unavailable, report the blocked stage.
+Give each child its role, relevant skill, repository and checkout, base and candidate commit where applicable, input artifacts, scope, and expected output. Resolve skill paths from the installed skills or from this skill's siblings in the shared checkout. Ask for artifact locations, decisions or findings, and validation evidence in the return. Tell every child that its questions and approval checkpoints come to the lead, never to the user, whatever its own skill says; children return to the lead at each of them and at stage completion. The lead owns onward dispatch. Use the host's supported subagent and wait mechanisms. If the host cannot resume a child, dispatch a fresh one with the latest draft, decisions, and the lead's answer or approval. If delegation is unavailable, report the blocked stage.
 
 Keep accepted artifacts under `.work/<task-slug>/` outside commits. For a child in an isolated checkout, pass the accepted artifacts or their contents explicitly and collect its outputs before continuing. Keep one writer per checkout. Integrate an implementation child's commits into the delivery branch before running the gate. Run concurrent stages against the same committed revision, using separate checkouts for jobs that change sources, build state, or fixtures when they would interfere.
 
@@ -41,11 +41,11 @@ python3 ~/.agents/skills/scripts/ledger.py add --repo <owner/repo> --task <task-
 
 ## Frame, model, and implement
 
-1. **Frame.** Dispatch `frame` with the original request and relevant issue context. In this run, the lead is the framing counterpart. The child returns each round of questions with its recommendations, then returns a proposed agreement for confirmation. Tell the child the lead answers every question in this run. The lead answers them from the request, repository conventions, and available evidence, recording material decisions as **Never ask** says. Confirm the agreement only once the goal, scope, and observable acceptance criteria are clear. Have the child produce `agreement.md` after confirmation.
+1. **Frame.** Dispatch `frame` with the original request and relevant issue context. In this run, the lead is the framing counterpart. The child returns each round of questions with its recommendations, then returns a proposed agreement for confirmation. The lead answers its questions from the request, repository conventions, and available evidence, recording each decision under `## Decisions made for you` as **Never ask** says. Confirm the agreement only once the goal, scope, and observable acceptance criteria are clear. Have the child produce `agreement.md` after confirmation.
 2. **Model.** Dispatch `model` with the accepted agreement. The child returns the design, tradeoffs, and questions to the lead. Review it against the agreement and compatibility with existing callers. Return objections or confirm it, then collect the approved `sketch.md`. Keep both stages' issue publishing steps local unless external posting has been authorized for the lead.
 3. **Implement.** Dispatch `implement` with the approved artifacts. The child owns local edits, tests, commits where the skill calls for them, and `report.md`. The lead checks that the report covers acceptance criteria and reconciles material design deviations. If a change invalidates the agreement or sketch, send the affected decision back to the corresponding stage before building further.
 
-These role assignments apply within this workflow. An independent invocation of a stage follows that stage's normal interaction rules. Within this workflow, product decisions and blockers follow **Never ask**.
+These role assignments apply within this workflow. An independent invocation of a stage follows that stage's normal interaction rules. Within this workflow, **Never ask** governs every decision and every blocked stage.
 
 ## Gate
 
@@ -55,7 +55,7 @@ Once the implementation is integrated, the lead runs the repository's determinis
 
 Stop after the gate passes. Return to the user:
 
-1. **The change.** The branch, its commits, and a few lines on what was built, taken from `report.md`, with any sketch deviation and anything left open, and the decisions made for the user from `agreement.md`.
+1. **The change.** The branch, its commits, and a few lines on what was built, taken from `report.md`, with any sketch deviation and anything left open, and the `## Decisions made for you` section from `agreement.md`.
 2. **The gate.** The commands run and their result.
 3. **This run's stages.** The output of `python3 ~/.agents/skills/scripts/ledger.py stages --repo <owner/repo> --task <task-slug>`.
 4. **What is available next**, as commands the user can run by hand: `/review`, `/adversarial-review`, `/code-quality`, `/mutate` for the reviews they want, and `/deliver` to push the branch and open the PR. Recommend which, from the size and kind of the change, in one line. Do not run any of them.
