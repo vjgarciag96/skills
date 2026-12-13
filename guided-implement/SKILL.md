@@ -17,4 +17,4 @@ Run these stages yourself in this conversation. Do not delegate them, and do not
 
 Follow `autonomous-implement` from its **Implement** step onward, with the accepted `agreement.md` and `sketch.md` as the approved artifacts: its dispatch rules, implement, gate, stage logging, and the same hand-back.
 
-The user stays the owner of the agreement and the sketch. When a change would reopen a decision in either, do not resolve it as lead: stop that work, bring the decision back to the user with your recommendation, update the artifact once they answer, and resume. Every other decision is the lead's, as in `autonomous-implement`.
+The user stays the owner of the agreement and the sketch. When a change would reopen a decision in either, do not resolve it as lead: stop that work, bring the decision back to the user with your recommendation, update the artifact once they answer, and resume. This rule takes precedence over `autonomous-implement`'s **Never ask**. Every other decision is the lead's, as in `autonomous-implement`.

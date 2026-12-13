@@ -13,4 +13,4 @@ Follow `guided-implement`: frame and model in this conversation, then implement 
 
 Follow `autonomous-delivery` from its **Review and validate** step onward: review and validation, triage, re-review, the ledger and the lessons run file it writes, `deliver`, auto-merge and the watch. When you hand back the merged PR, tell the user in a line or two which causes this run logged in its lessons file.
 
-`guided-implement`'s ownership rule extends to findings: one that would reopen a decision in the agreement or sketch goes back to the user with your recommendation, not to the lead.
+`guided-implement`'s ownership rule extends to findings: one that would reopen a decision in the agreement or sketch goes back to the user with your recommendation, not to the lead, taking precedence over the **Never ask** rule `autonomous-delivery` takes from `autonomous-implement`.

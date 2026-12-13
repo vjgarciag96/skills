@@ -1,13 +1,13 @@
 ---
 name: autonomous-delivery
-description: Orchestrate an implementation or PR repair through delegated framing, design, implementation, review, validation, and delivery to an auto-merging PR. Use when the user, repository instructions, or an authorized automation opts into autonomous delivery.
+description: Orchestrate an implementation or PR repair through delegated framing, design, implementation, review, validation, and delivery to an auto-merging PR, without asking the user anything. Use when the user, repository instructions, or an authorized automation opts into autonomous delivery.
 ---
 
 Own the delivery as lead. Dispatch each stage to a child agent and decide whether its output is ready for the next stage. Keep PR operations and merge decisions with the lead. Repository instructions and the initiating request determine the scope of work. Opting into autonomous delivery authorizes the lead to push a branch, open a PR, and enable auto-merge on it, unless the repository instructions or the request limit that (for example "draft only", "no merge", or "local only").
 
 ## Build
 
-Run `autonomous-implement` as its lead, under flow `autonomous-delivery`: its dispatch rules, which govern every child this skill dispatches, then frame, model, implement and gate with its stage logging. Skip its hand-back; the gated candidate commit on the delivery branch is the input to the reviews below.
+Run `autonomous-implement` as its lead, under flow `autonomous-delivery`: its dispatch rules, which govern every child this skill dispatches, then frame, model, implement and gate with its stage logging. Its **Never ask** rule holds for this whole run, through review, delivery and the merge wait. Skip its hand-back; the gated candidate commit on the delivery branch is the input to the reviews below.
 
 ## Review and validate
 
@@ -24,7 +24,7 @@ The manual-validation child exercises the changed behavior through its normal en
 
 **Triage.** Triage findings against the acceptance criteria and evidence. Only blockers and should-fix findings start a repair cycle. The lead fixes nits inline when cheap, or drops them. Resolve small fixes as required by the host's orchestration rules. Send substantial confirmed fixes or missing tests to an implementation child. Pass the lead's curated findings as that run's repair input, superseding older review and mutation reports in the checkout. A finding that reopens an agreement or sketch decision goes to `frame` or `model`, not to `implement`.
 
-**Re-review.** After a repair, run the gate again, as `autonomous-implement` describes it. Then re-dispatch only the checks whose findings were repaired, against the repair delta, with the earlier findings to confirm. A re-review raises new findings only for blockers in the delta. After two repair rounds, the lead decides each open finding itself: fix it, accept it with a reason, or escalate it to the user. If the same blocker recurs without a new diagnosis or viable fix, record the evidence and stop the retry loop.
+**Re-review.** After a repair, run the gate again, as `autonomous-implement` describes it. Then re-dispatch only the checks whose findings were repaired, against the repair delta, with the earlier findings to confirm. A re-review raises new findings only for blockers in the delta. After two repair rounds, the lead decides each open finding itself: fix it, or accept it with a reason recorded under `## Decisions made for you` in `agreement.md`. If the same blocker recurs without a new diagnosis or viable fix, record the evidence and stop the retry loop.
 
 ## Learn from repair cycles
 
@@ -44,4 +44,4 @@ Delivery ends at a merged PR, not at a reviewed branch. Once review and validati
 
 On wake, read the current head, checks, and review state. If the head moved, inspect the new commits, confirm the scope still applies, and base any repair on the new head. Delegate diagnosis of failures or review feedback as needed, fix and revalidate the affected behavior, push the repair, and re-enable auto-merge pinned to the new head; in T3, link the PR again on the call after each pushed repair. Log the CI failure or review comment in the ledger like any other repair cycle, and give the `repair` and `merge-wait` stages after a wake, and their findings, the next repair round. If the push is rejected because the head moved again, inspect the new head before retrying.
 
-Merge only with the workflow's review and validation covering the current head and repository-required checks and reviews satisfied. Verify the merge and any post-merge checks required by the repository or request. Return the PR, its merge state, evidence, material assumptions, ledger proposals, and any blocked validation or follow-up.
+Merge only with the workflow's review and validation covering the current head and repository-required checks and reviews satisfied. Verify the merge and any post-merge checks required by the repository or request. Return the PR, its merge state, evidence, the decisions made for the user, ledger proposals, and any blocked validation or follow-up.

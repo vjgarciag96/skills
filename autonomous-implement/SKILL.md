@@ -1,9 +1,18 @@
 ---
 name: autonomous-implement
-description: Frame, model, implement and gate a task through delegated child agents, stopping at a committed local branch with a report and a stage table. Nothing is pushed, no PR is opened, no reviewer runs. Use when the user wants the work built without shaping the agreement and design themselves, and wants to decide by hand what reviews to run and when to open the PR; `autonomous-delivery` runs this as its first step.
+description: Frame, model, implement and gate a task through delegated child agents, stopping at a committed local branch with a report and a stage table. Never asks the user a question. Nothing is pushed, no PR is opened, no reviewer runs. Use when the user wants the work built without shaping the agreement and design themselves, and wants to decide by hand what reviews to run and when to open the PR; `autonomous-delivery` runs this as its first step.
 ---
 
 Own the run as lead. Dispatch each stage to a child agent and decide whether its output is ready for the next stage. Repository instructions and the initiating request determine the scope of work. The run ends at the gate: the work is committed on a local branch, `report.md` is written, and nothing is pushed, no PR is opened, and no reviewer is dispatched. The user decides what happens next from the hand-back.
+
+## Never ask
+
+The run asks the user nothing, from its start to its hand-back. No question tool, no question in a message, no turn ended waiting for an answer, from the lead or from any child it dispatches; children bring their questions to the lead, never to the user. Every decision the run meets is the lead's to make:
+
+- **Decide.** Take the option that is easiest to reverse and closest to what the repository already does, and keep going. Record each decision a user might have wanted a say in, with its reason, under a `## Decisions made for you` section of `agreement.md`, so the user can reverse it after the fact.
+- **Stop with a report.** When the run cannot go on at all, because a permission or credential is missing, a required validation cannot run, or the gate keeps failing, finish what can be finished, end the stage as `blocked`, and hand back with where it stopped and why. A report states what is needed; it does not ask.
+
+The only limits that stop the run before its end are the ones the user put in the request or the repository instructions. When a guided skill runs this one, its rule for bringing agreement or sketch decisions back to the user takes precedence.
 
 ## Dispatch
 
@@ -32,11 +41,11 @@ python3 ~/.agents/skills/scripts/ledger.py add --repo <owner/repo> --task <task-
 
 ## Frame, model, and implement
 
-1. **Frame.** Dispatch `frame` with the original request and relevant issue context. In this run, the lead is the framing counterpart. The child returns each round of questions with its recommendations, then returns a proposed agreement for confirmation. The lead answers routine decisions from the request, repository conventions, and available evidence, recording material assumptions and reasons. Confirm the agreement only once the goal, scope, and observable acceptance criteria are clear. Have the child produce `agreement.md` after confirmation.
+1. **Frame.** Dispatch `frame` with the original request and relevant issue context. In this run, the lead is the framing counterpart. The child returns each round of questions with its recommendations, then returns a proposed agreement for confirmation. Tell the child the lead answers every question in this run. The lead answers them from the request, repository conventions, and available evidence, recording material decisions as **Never ask** says. Confirm the agreement only once the goal, scope, and observable acceptance criteria are clear. Have the child produce `agreement.md` after confirmation.
 2. **Model.** Dispatch `model` with the accepted agreement. The child returns the design, tradeoffs, and questions to the lead. Review it against the agreement and compatibility with existing callers. Return objections or confirm it, then collect the approved `sketch.md`. Keep both stages' issue publishing steps local unless external posting has been authorized for the lead.
 3. **Implement.** Dispatch `implement` with the approved artifacts. The child owns local edits, tests, commits where the skill calls for them, and `report.md`. The lead checks that the report covers acceptance criteria and reconciles material design deviations. If a change invalidates the agreement or sketch, send the affected decision back to the corresponding stage before building further.
 
-These role assignments apply within this workflow. An independent invocation of a stage follows that stage's normal interaction rules. Escalate to the user when a material product decision cannot be made from the delegated scope or when an external permission or required validation is unavailable.
+These role assignments apply within this workflow. An independent invocation of a stage follows that stage's normal interaction rules. Within this workflow, product decisions and blockers follow **Never ask**.
 
 ## Gate
 
@@ -46,7 +55,7 @@ Once the implementation is integrated, the lead runs the repository's determinis
 
 Stop after the gate passes. Return to the user:
 
-1. **The change.** The branch, its commits, and a few lines on what was built, taken from `report.md`, with any sketch deviation and anything left open.
+1. **The change.** The branch, its commits, and a few lines on what was built, taken from `report.md`, with any sketch deviation and anything left open, and the decisions made for the user from `agreement.md`.
 2. **The gate.** The commands run and their result.
 3. **This run's stages.** The output of `python3 ~/.agents/skills/scripts/ledger.py stages --repo <owner/repo> --task <task-slug>`.
 4. **What is available next**, as commands the user can run by hand: `/review`, `/adversarial-review`, `/code-quality`, `/mutate` for the reviews they want, and `/deliver` to push the branch and open the PR. Recommend which, from the size and kind of the change, in one line. Do not run any of them.

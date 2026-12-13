@@ -9,7 +9,7 @@ Log the whole run as one stage: `python3 ~/.agents/skills/scripts/ledger.py stag
 
 ## Inputs
 
-Work from `.work/<task-slug>/` when it is there: `agreement.md` supplies the scenarios evidence is gathered for, and `report.md` the checks that ran, the deviations and what is left open, for the description. Without those artifacts, work from the diff against the base branch and the commit messages alone, and say in the description that evidence scenarios come from the diff.
+Work from `.work/<task-slug>/` when it is there: `agreement.md` supplies the scenarios evidence is gathered for, and `report.md` the checks that ran, the deviations and what is left open, for the description. When `agreement.md` has a `## Decisions made for you` section, carry it into the description under the same heading, so the reviewer can reverse any of them. Without those artifacts, work from the diff against the base branch and the commit messages alone, and say in the description that evidence scenarios come from the diff.
 
 ## Steps
 
